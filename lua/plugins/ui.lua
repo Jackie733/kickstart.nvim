@@ -20,6 +20,24 @@ local function pad_dashboard_header(header)
   return table.concat(lines, '\n')
 end
 
+local function toggle_float_terminal(height, row, id)
+  Snacks.terminal.toggle(nil, {
+    env = { TSIEN_TERM = id },
+    win = {
+      position = 'float',
+      border = 'rounded',
+      width = 0.9,
+      height = height,
+      row = row,
+      wo = {
+        number = false,
+        relativenumber = false,
+        wrap = false,
+      },
+    },
+  })
+end
+
 return {
   {
     'akinsho/bufferline.nvim',
@@ -58,13 +76,10 @@ return {
         end,
         offsets = {
           {
-            filetype = 'neo-tree',
-            text = 'Neo-tree',
+            filetype = 'snacks_layout_box',
+            text = 'Explorer',
             highlight = 'Directory',
             text_align = 'left',
-          },
-          {
-            filetype = 'snacks_layout_box',
           },
         },
         get_element_icon = function(opts)
@@ -95,7 +110,7 @@ return {
 
       vim.o.laststatus = vim.g.lualine_laststatus
 
-      local opts = {
+      return {
         options = {
           globalstatus = vim.o.laststatus == 3,
           disabled_filetypes = { statusline = { 'dashboard', 'alpha', 'ministarter', 'snacks_dashboard' } },
@@ -103,7 +118,6 @@ return {
         sections = {
           lualine_a = { 'mode' },
           lualine_b = { 'branch' },
-
           lualine_c = {
             {
               'filename',
@@ -115,27 +129,15 @@ return {
             Snacks.profiler.status(),
             -- stylua: ignore
             {
-              function() return require("noice").api.status.command.get() end,
-              cond = function() return package.loaded["noice"] and require("noice").api.status.command.has() end,
-              color = function() return { fg = Snacks.util.color("Statement") } end,
+              function() return '  ' .. require('dap').status() end,
+              cond = function() return package.loaded['dap'] and require('dap').status() ~= '' end,
+              color = function() return { fg = Snacks.util.color 'Debug' } end,
             },
             -- stylua: ignore
             {
-              function() return require("noice").api.status.mode.get() end,
-              cond = function() return package.loaded["noice"] and require("noice").api.status.mode.has() end,
-              color = function() return { fg = Snacks.util.color("Constant") } end,
-            },
-            -- stylua: ignore
-            {
-              function() return "  " .. require("dap").status() end,
-              cond = function() return package.loaded["dap"] and require("dap").status() ~= "" end,
-              color = function() return { fg = Snacks.util.color("Debug") } end,
-            },
-            -- stylua: ignore
-            {
-              require("lazy.status").updates,
-              cond = require("lazy.status").has_updates,
-              color = function() return { fg = Snacks.util.color("Special") } end,
+              require('lazy.status').updates,
+              cond = require('lazy.status').has_updates,
+              color = function() return { fg = Snacks.util.color 'Special' } end,
             },
             {
               'diff',
@@ -164,96 +166,162 @@ return {
             'filetype',
           },
         },
-        extensions = { 'neo-tree', 'lazy', 'fzf' },
+        extensions = { 'lazy' },
       }
-
-      return opts
     end,
   },
-  -- noice
   {
-    'folke/noice.nvim',
-    event = 'VeryLazy',
-    opts = {},
+    'folke/snacks.nvim',
+    priority = 1000,
+    lazy = false,
     keys = {
-      { '<leader>n', '<cmd>Noice history<cr>', desc = 'Notification History' },
-      { '<leader>un', '<cmd>Noice dismiss<cr>', desc = 'Dismiss All Notifications' },
-    },
-    dependencies = {
-      -- if you lazy-load any plugin below, make sure to add proper `module="..."` entries
-      'MunifTanjim/nui.nvim',
-      -- OPTIONAL:
-      --   `nvim-notify` is only needed, if you want to use the notification view.
-      --   If not available, we use `mini` as the fallback
-      'rcarriga/nvim-notify',
-    },
-    config = function()
-      require('noice').setup {
-        -- Suppress 'No information available'
-        routes = {
-          {
-            filter = {
-              event = 'lsp',
-              kind = 'progress',
-              cond = function(message)
-                local progress = message.opts and message.opts.progress
-                return progress and progress.client == 'basedpyright'
-              end,
-            },
-            opts = { skip = true },
-          },
-          {
-            filter = {
-              event = 'notify',
-              find = 'No information available',
-            },
-            opts = { skip = true },
-          },
-        },
-        lsp = {
-          -- override markdown rendering so that **cmp** and other plugins use **Treesitter**
-          override = {
-            ['vim.lsp.util.convert_input_to_markdown_lines'] = true,
-            ['vim.lsp.util.stylize_markdown'] = true,
-          },
-        },
-        -- you can enable a preset for easier configuration
-        presets = {
-          bottom_search = true, -- use a classic bottom cmdline for search
-          command_palette = true, -- position the cmdline and popupmenu together
-          long_message_to_split = true, -- long messages will be sent to a split
-          inc_rename = false, -- enables an input dialog for inc-rename.nvim
-          lsp_doc_border = true, -- add a border to hover docs and signature help
-        },
-      }
-    end,
-  },
-  -- icons
-  {
-    'echasnovski/mini.icons',
-    lazy = true,
-    opts = {
-      file = {
-        ['.keep'] = { glyph = '󰊢', hl = 'MiniIconsGrey' },
-        ['devcontainer.json'] = { glyph = '', hl = 'MiniIconsAzure' },
+      -- Explorer
+      {
+        '<leader>e',
+        function()
+          Snacks.explorer()
+        end,
+        desc = 'Toggle File Explorer',
       },
-      filetype = {
-        dotenv = { glyph = '', hl = 'MiniIconsYellow' },
+      {
+        '<leader>ge',
+        function()
+          Snacks.picker.git_status()
+        end,
+        desc = 'Git Status Explorer',
+      },
+      -- Picker
+      {
+        '<leader>sf',
+        function()
+          Snacks.picker.files()
+        end,
+        desc = '[S]earch [F]iles',
+      },
+      {
+        '<leader>sg',
+        function()
+          Snacks.picker.grep()
+        end,
+        desc = '[S]earch by [G]rep',
+      },
+      {
+        '<leader>sw',
+        function()
+          Snacks.picker.grep_word()
+        end,
+        mode = { 'n', 'x' },
+        desc = '[S]earch current [W]ord',
+      },
+      {
+        '<leader>sh',
+        function()
+          Snacks.picker.help()
+        end,
+        desc = '[S]earch [H]elp',
+      },
+      {
+        '<leader>sk',
+        function()
+          Snacks.picker.keymaps()
+        end,
+        desc = '[S]earch [K]eymaps',
+      },
+      {
+        '<leader>sd',
+        function()
+          Snacks.picker.diagnostics()
+        end,
+        desc = '[S]earch [D]iagnostics',
+      },
+      {
+        '<leader>sr',
+        function()
+          Snacks.picker.resume()
+        end,
+        desc = '[S]earch [R]esume',
+      },
+      {
+        '<leader>s.',
+        function()
+          Snacks.picker.recent()
+        end,
+        desc = '[S]earch Recent Files',
+      },
+      {
+        '<leader>sm',
+        function()
+          Snacks.picker.marks()
+        end,
+        desc = '[S]earch [M]arks',
+      },
+      {
+        '<leader>ss',
+        function()
+          Snacks.picker.pickers()
+        end,
+        desc = '[S]earch [S]elect Picker',
+      },
+      {
+        '<leader><leader>',
+        function()
+          Snacks.picker.buffers()
+        end,
+        desc = '[ ] Find existing buffers',
+      },
+      {
+        '<leader>/',
+        function()
+          Snacks.picker.lines()
+        end,
+        desc = '[/] Fuzzily search in current buffer',
+      },
+      {
+        '<leader>s/',
+        function()
+          Snacks.picker.grep_buffers()
+        end,
+        desc = '[S]earch [/] in Open Files',
+      },
+      {
+        '<leader>sn',
+        function()
+          Snacks.picker.files { cwd = vim.fn.stdpath 'config' }
+        end,
+        desc = '[S]earch [N]eovim files',
+      },
+      -- Notifications
+      {
+        '<leader>n',
+        function()
+          Snacks.notifier.show_history()
+        end,
+        desc = 'Notification History',
+      },
+      {
+        '<leader>un',
+        function()
+          Snacks.notifier.hide()
+        end,
+        desc = 'Dismiss All Notifications',
+      },
+      -- Terminals
+      {
+        '<C-\\>',
+        function()
+          toggle_float_terminal(0.9, nil, 'main')
+        end,
+        mode = { 'n', 't' },
+        desc = 'Toggle Floating Terminal',
+      },
+      {
+        '<leader>ut',
+        function()
+          toggle_float_terminal(0.4, 0.55, 'bottom')
+        end,
+        desc = 'Toggle Bottom Terminal',
       },
     },
-    init = function()
-      package.preload['nvim-web-devicons'] = function()
-        require('lazy').load { plugins = { 'mini.icons' } }
-        require('mini.icons').mock_nvim_web_devicons()
-        return package.loaded['nvim-web-devicons']
-      end
-    end,
-  },
-
-  -- ui components
-  { 'MunifTanjim/nui.nvim', lazy = true },
-  {
-    'snacks.nvim',
     init = function()
       vim.api.nvim_create_autocmd('User', {
         pattern = 'VeryLazy',
@@ -271,9 +339,28 @@ return {
       })
     end,
     opts = {
+      explorer = {
+        enabled = true,
+        replace_netrw = false,
+      },
       indent = { enabled = true },
       input = { enabled = true },
-      notifier = { enabled = false },
+      notifier = { enabled = true, timeout = 3000 },
+      picker = {
+        enabled = true,
+        ui_select = true,
+      },
+      terminal = {
+        enabled = true,
+        win = {
+          keys = {
+            nav_h = { '<C-h>', '<C-\\><C-n><C-w>h', mode = 't', desc = 'Terminal: Navigate Left' },
+            nav_j = { '<C-j>', '<C-\\><C-n><C-w>j', mode = 't', desc = 'Terminal: Navigate Down' },
+            nav_k = { '<C-k>', '<C-\\><C-n><C-w>k', mode = 't', desc = 'Terminal: Navigate Up' },
+            nav_l = { '<C-l>', '<C-\\><C-n><C-w>l', mode = 't', desc = 'Terminal: Navigate Right' },
+          },
+        },
+      },
       scope = { enabled = true },
       scroll = { enabled = false },
       statuscolumn = { enabled = false },
@@ -306,10 +393,11 @@ return {
         },
         preset = {
           keys = {
-            { icon = ' ', key = 'f', desc = 'Find File', action = ':Telescope find_files' },
-            { icon = ' ', key = 'r', desc = 'Recent Files', action = ':Telescope oldfiles' },
-            { icon = '󰈭 ', key = 'g', desc = 'Find Text', action = ':Telescope live_grep' },
-            { icon = ' ', key = 'c', desc = 'Config', action = ':Telescope find_files cwd=' .. vim.fn.stdpath 'config' },
+            { icon = ' ', key = 'f', desc = 'Find File', action = ':lua Snacks.picker.files()' },
+            { icon = ' ', key = 'r', desc = 'Recent Files', action = ':lua Snacks.picker.recent()' },
+            { icon = '󰈭 ', key = 'g', desc = 'Find Text', action = ':lua Snacks.picker.grep()' },
+            { icon = ' ', key = 's', desc = 'Restore Session', section = 'session' },
+            { icon = ' ', key = 'c', desc = 'Config', action = ":lua Snacks.picker.files({ cwd = vim.fn.stdpath('config') })" },
             { icon = '󰒲 ', key = 'l', desc = 'Lazy', action = ':Lazy' },
             { icon = ' ', key = 'q', desc = 'Quit', action = ':qa' },
           },

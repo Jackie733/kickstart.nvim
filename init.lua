@@ -2,6 +2,12 @@ require 'core.options'
 require 'core.keymaps'
 require 'core.autocmds'
 
+-- Expose Mason binaries on PATH early so LSP/formatters/DAP work without eager mason.nvim loading.
+local mason_bin = vim.fn.stdpath 'data' .. '/mason/bin'
+if not vim.env.PATH:find(mason_bin, 1, true) then
+  vim.env.PATH = mason_bin .. ':' .. vim.env.PATH
+end
+
 local TsienVimConfig = require 'core.config'
 
 _G.TsienVim = TsienVimConfig
@@ -48,9 +54,6 @@ require('lazy').setup({
     },
   },
 
-  -- Highlight todo, notes, etc in comments
-  { 'folke/todo-comments.nvim', event = 'VimEnter', dependencies = { 'nvim-lua/plenary.nvim' }, opts = { signs = false } },
-
   { import = 'plugins' },
   --
   -- For additional information with loading, sourcing and examples see `:help lazy.nvim-🔌-plugin-spec`
@@ -82,10 +85,18 @@ require('lazy').setup({
   performance = {
     rtp = {
       disabled_plugins = {
+        '2html_plugin',
+        'getscript',
+        'getscriptPlugin',
         'gzip',
+        'matchit',
+        'netrwPlugin',
+        'rplugin',
         'tarPlugin',
         'tohtml',
         'tutor',
+        'vimball',
+        'vimballPlugin',
         'zipPlugin',
       },
     },

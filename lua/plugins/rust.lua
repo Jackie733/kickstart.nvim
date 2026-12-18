@@ -20,13 +20,28 @@ return {
               and environment.rust_analyzer(bufnr) ~= nil
           end,
           on_attach = function(client, bufnr)
-            local map = function(keys, func, desc)
-              vim.keymap.set('n', keys, func, { buffer = bufnr, desc = 'Rust: ' .. desc })
+            local map = function(keys, func, desc, mode)
+              vim.keymap.set(mode or 'n', keys, func, { buffer = bufnr, desc = 'Rust: ' .. desc })
             end
 
+            map('K', function()
+              vim.cmd.RustLsp { 'hover', 'actions' }
+            end, 'Hover Actions')
             map('<leader>ca', function()
               vim.cmd.RustLsp 'codeAction'
-            end, 'Code Action')
+            end, 'Code Action', { 'n', 'x' })
+            map('<leader>ce', function()
+              vim.cmd.RustLsp 'expandMacro'
+            end, 'Expand Macro')
+            map('<leader>cd', function()
+              vim.cmd.RustLsp 'explainError'
+            end, 'Explain Error')
+            map('<leader>cR', function()
+              vim.cmd.RustLsp 'runnables'
+            end, 'Runnables')
+            map('<leader>cO', function()
+              vim.cmd.RustLsp 'openCargo'
+            end, 'Open Cargo.toml')
             map('<leader>dr', function()
               vim.cmd.RustLsp 'debuggables'
             end, 'Debug Runnables')
@@ -64,5 +79,22 @@ return {
         dap = { autoload_configurations = false },
       }
     end,
+  },
+  {
+    'saecki/crates.nvim',
+    event = { 'BufRead Cargo.toml' },
+    opts = {
+      completion = {
+        crates = {
+          enabled = true,
+        },
+      },
+      lsp = {
+        enabled = true,
+        actions = true,
+        completion = true,
+        hover = true,
+      },
+    },
   },
 }

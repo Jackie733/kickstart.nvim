@@ -4,7 +4,7 @@ return {
     ft = { 'markdown', 'markdown.mdx' },
     dependencies = {
       'nvim-treesitter/nvim-treesitter',
-      'echasnovski/mini.icons',
+      'echasnovski/mini.nvim',
     },
     keys = {
       { '<leader>um', '<cmd>RenderMarkdown toggle<cr>', desc = 'Toggle [M]arkdown Preview' },
@@ -24,6 +24,18 @@ return {
     end,
     opts = {
       file_types = { 'markdown', 'markdown.mdx' },
+      overrides = {
+        buftype = {
+          nofile = {
+            code = {
+              style = 'normal',
+              language = false,
+              border = 'none',
+              disable_background = true,
+            },
+          },
+        },
+      },
     },
   },
 }

@@ -3,7 +3,8 @@ local function check(condition, message)
 end
 
 local function loaded(name)
-  return require('lazy.core.config').plugins[name]._.loaded ~= nil
+  local plugin = require('lazy.core.config').plugins[name]
+  return plugin ~= nil and plugin._.loaded ~= nil
 end
 
 local function buffer(filetype, lines)
@@ -28,14 +29,40 @@ end
 local function run()
   -- Headless startup does not emit UIEnter/VeryLazy; exercise that phase explicitly.
   vim.api.nvim_exec_autocmds('User', { pattern = 'VeryLazy' })
-  for _, name in ipairs { 'telescope.nvim', 'blink.cmp', 'LuaSnip', 'nvim-dap', 'nvim-dap-python', 'venv-selector.nvim' } do
+  for _, name in ipairs {
+    'mason.nvim',
+    'SchemaStore.nvim',
+    'plenary.nvim',
+    'blink.cmp',
+    'nvim-dap',
+    'nvim-dap-python',
+    'nvim-dap-view',
+    'venv-selector.nvim',
+    'neotest',
+    'crates.nvim',
+    'oil.nvim',
+    'treesj',
+    'codediff.nvim',
+    'overseer.nvim',
+  } do
     check(not loaded(name), name .. ' loaded before its first action')
   end
   check(vim.g.rustaceanvim.dap.autoload_configurations == false, 'Rust DAP autoload is enabled')
   check(vim.g.rustaceanvim.server.default_settings['rust-analyzer'].check.command == 'check', 'Rust must use routine cargo check')
   check(vim.fn.exists ':TSInstallConfigured' == 2, 'Configured parser installation command is missing')
-  check(vim.fn.exists ':MasonToolsInstall' == 2, 'Tool installation command is not available from an empty start')
+  check(vim.fn.exists ':TsienSetup' == 2 and vim.fn.exists ':TsienCheck' == 2, 'Tsien environment commands are missing')
+  check(type(Snacks.picker.files) == 'function' and type(Snacks.terminal.toggle) == 'function', 'Snacks picker/terminal are not ready')
   vim.api.nvim_exec_autocmds('BufReadPre', { buffer = vim.api.nvim_get_current_buf() })
+
+  -- Mason, SchemaStore, and plenary must stay unloaded even after LSP config initializes on BufReadPre.
+  check(not loaded 'mason.nvim', 'mason.nvim loaded eagerly on BufReadPre')
+  check(not loaded 'SchemaStore.nvim', 'SchemaStore.nvim loaded eagerly on BufReadPre')
+  check(not loaded 'plenary.nvim', 'plenary.nvim loaded eagerly on BufReadPre')
+  local resolve_props = vim.lsp.config['*'].capabilities.textDocument.completion.completionItem.resolveSupport.properties
+  check(
+    vim.tbl_contains(resolve_props, 'detail') and vim.tbl_contains(resolve_props, 'data'),
+    'Global LSP capabilities missing blink.cmp resolveSupport fields'
+  )
 
   local fixtures = {
     { 'typescript', { 'const total: number = 1 + 2;' } },
@@ -51,6 +78,9 @@ local function run()
       end),
       fixture[1] .. ' subsequent buffer has no Treesitter highlight'
     )
+    if fixture[1] == 'python' or fixture[1] == 'rust' then
+      check(vim.bo[bufnr].shiftwidth == 4, fixture[1] .. ' should default to 4-space indentation')
+    end
   end
 
   vim.api.nvim_win_set_cursor(0, { 1, 14 })
@@ -103,10 +133,8 @@ local function run()
   end)
   check(not vim.treesitter.highlighter.active[fallback] and vim.bo[fallback].syntax == 'sh', 'Missing parser lost native syntax fallback')
 
-  require('lazy').load { plugins = { 'telescope.nvim' } }
-  check(type(require('telescope').extensions.bookmarks.list) == 'function', 'Bookmarks picker did not load on demand')
   vim.api.nvim_exec_autocmds('InsertEnter', {})
-  check(loaded 'blink.cmp' and loaded 'LuaSnip', 'Completion did not load on InsertEnter')
+  check(loaded 'blink.cmp', 'Completion did not load on InsertEnter')
   require('lazy').load { plugins = { 'nvim-dap' } }
   check(type(require('dap').adapters['pwa-node']) == 'table', 'DAP adapters did not configure on demand')
   io.stdout:write 'CONFIG_TESTS_OK\n'

@@ -21,11 +21,11 @@ Homebrew's `tree-sitter` library is a separate package and does not provide this
 
 ## Feature Overview
 
-- UI: Tsien Dark (default), Kanagawa, Snacks dashboard/toggles, Lualine, Bufferline, Neo-tree, Telescope.
-- Frontend: vtsls, vue_ls, project-aware ESLint/Oxlint and Prettier/Oxfmt selection, tailwindcss, HTML/CSS/JSON/YAML language servers, SchemaStore, nvim-ts-autotag, and nvim-colorizer.
-- Rust: rustaceanvim, rust-analyzer, clippy, rustfmt, codelldb.
+- UI: Tsien Dark/Light (default, auto terminal background), Snacks (dashboard/explorer/picker/notifier/terminal/toggles), Lualine, Bufferline, Oil, Persistence sessions.
+- Frontend: vtsls, vue_ls, project-aware ESLint/Oxlint and Prettier/Oxfmt selection, tailwindcss, HTML/CSS/JSON/YAML/TOML language servers, SchemaStore (lazy), nvim-ts-autotag, nvim-highlight-colors, ts-error-translator.
+- Rust: rustaceanvim, rust-analyzer, crates.nvim, taplo, clippy, rustfmt, codelldb, neotest adapter.
 - Python: basedpyright, ruff, debugpy, venv-selector, neotest-python, Conform formatting.
-- Diagnostics: native LSP diagnostics plus Trouble worklists.
+- Editing, Tasks & Diagnostics: unified `neotest` (Vitest, Rust, Python), `overseer.nvim`, `codediff.nvim`, `treesj`, `tiny-inline-diagnostic`, Trouble worklists.
 
 ## Language Support
 
@@ -37,15 +37,15 @@ Homebrew's `tree-sitter` library is a separate package and does not provide this
 ## Main Plugin Stack
 
 - Plugin manager: `lazy.nvim`
-- Completion: `blink.cmp` with LuaSnip snippets
+- Completion: `blink.cmp` with native `vim.snippet` + `friendly-snippets` + custom VSCode snippets
 - LSP: native Neovim 0.12+ `vim.lsp.config()` / `vim.lsp.enable()`
-- External tools: `mason.nvim`, `mason-lspconfig.nvim`, `mason-tool-installer.nvim`
+- External tools: `mason.nvim` (lazy-loaded on `:Mason` / `:TsienSetup`) + `core.environment`
 - Formatting: `conform.nvim`
-- Linting: language servers for code, `nvim-lint` for Markdown
-- Syntax: `nvim-treesitter`
-- Search: `telescope.nvim`
-- UI: `kanagawa.nvim`, `lualine.nvim`, `bufferline.nvim`, `noice.nvim`, `snacks.nvim`, `neo-tree.nvim`
-- Debugging: `nvim-dap`, `nvim-dap-ui`, `nvim-dap-python`
+- Linting: language servers for code
+- Syntax & Textobjects: `nvim-treesitter`, `nvim-treesitter-textobjects`, `mini.ai`, `treesj`
+- Search, Explorer, Notifications & Terminals: `snacks.nvim` (`explorer`, `picker`, `notifier`, `terminal`, `dashboard`, `lazygit`), `oil.nvim`
+- UI, Diff & Tasks: `lualine.nvim`, `bufferline.nvim`, `tiny-inline-diagnostic.nvim`, `codediff.nvim`, `overseer.nvim`, `persistence.nvim`
+- Testing & Debugging: `neotest` (Vitest / Rust / Python), `nvim-dap`, `nvim-dap-view`, `nvim-dap-python`, `nvim-dap-virtual-text`
 
 ## Common Commands
 
@@ -79,7 +79,7 @@ Rust: `<leader>cC` runs workspace Clippy in a terminal; `<leader>dr` selects a d
 
 ## Theme
 
-The default is `M.colorscheme = 'auto'`: Neovim reports the terminal background through an OSC 11 query (with `$COLORFGBG` as a fallback for terminals that export it), and `core.theme` loads `tsien-dark` for dark terminals or `tsien-light` for light terminals. If detection is unavailable, `'background'` stays dark, so the default remains dark. To pin a theme, set `M.colorscheme` to a name such as `tsien-dark`, `tsien-light`, `kanagawa-wave`, `kanagawa-dragon`, or `kanagawa-lotus`; background changes no longer swap pinned themes, and a pinned Tsien theme restores its own background.
+The default is `M.colorscheme = 'auto'`: Neovim reports the terminal background through an OSC 11 query (with `$COLORFGBG` as a fallback for terminals that export it), and `core.theme` loads `tsien-dark` for dark terminals or `tsien-light` for light terminals. If detection is unavailable, `'background'` stays dark, so the default remains dark. To pin a theme, set `M.colorscheme` to `tsien-dark` or `tsien-light`; background changes no longer swap pinned themes, and a pinned Tsien theme restores its own background.
 
 In auto mode, runtime background changes also switch themes: Neovim re-queries the terminal after resuming from suspend, and `:set background=light` or `:set background=dark` switches immediately. A manually selected third-party theme is left alone. For a direct switch, run `:colorscheme tsien-dark` or `:colorscheme tsien-light`. Use `:colorscheme <Tab>` to see available themes.
 
@@ -131,4 +131,3 @@ nvim --headless -i NONE '+luafile tests/config.lua'
 This is a personal configuration, not a distribution. Prefer small explicit plugin specs over large framework abstractions.
 
 See [DESIGN.md](DESIGN.md) for language-tool ownership and loading invariants.
-See [performance measurements](docs/performance-2026-10-09.md) for the optimization results and validation limits.

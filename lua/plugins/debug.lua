@@ -11,17 +11,17 @@ return {
   'mfussenegger/nvim-dap',
   -- NOTE: And you can specify dependencies as well
   dependencies = {
-    -- Creates a beautiful debugger UI
-    'rcarriga/nvim-dap-ui',
-
-    -- Required dependency for nvim-dap-ui
-    'nvim-neotest/nvim-nio',
-
-    -- Debug adapters are installed by mason-tool-installer.nvim.
-    'mason-org/mason.nvim',
+    -- Modern single-window tabbed debugger UI for Neovim 0.11+
+    {
+      'igorlfs/nvim-dap-view',
+      opts = {
+        auto_toggle = true,
+      },
+    },
 
     -- Add your own debuggers here
     'mfussenegger/nvim-dap-python',
+    { 'theHamsta/nvim-dap-virtual-text', opts = {} },
   },
   keys = {
     -- Basic debugging keymaps, feel free to change to your liking!
@@ -83,41 +83,20 @@ return {
       desc = 'Debug: Python Test Class',
       ft = 'python',
     },
-    -- Toggle to see last session result. Without this, you can't see session output in case of unhandled exception.
     {
       '<F7>',
-      function()
-        require('dapui').toggle()
-      end,
-      desc = 'Debug: See last session result.',
+      '<cmd>DapViewToggle<cr>',
+      desc = 'Debug: Toggle DAP View',
+    },
+    {
+      '<leader>du',
+      '<cmd>DapViewToggle<cr>',
+      desc = 'Debug: Toggle DAP View',
     },
   },
   config = function()
     local dap = require 'dap'
-    local dapui = require 'dapui'
     local project = require 'core.project'
-
-    -- Dap UI setup
-    -- For more information, see |:help nvim-dap-ui|
-    dapui.setup {
-      -- Set icons to characters that are more likely to work in every terminal.
-      --    Feel free to remove or use ones that you like more! :)
-      --    Don't feel like these are good choices.
-      icons = { expanded = '▾', collapsed = '▸', current_frame = '*' },
-      controls = {
-        icons = {
-          pause = '⏸',
-          play = '▶',
-          step_into = '⏎',
-          step_over = '⏭',
-          step_out = '⏮',
-          step_back = 'b',
-          run_last = '▶▶',
-          terminate = '⏹',
-          disconnect = '⏏',
-        },
-      },
-    }
 
     for _, adapter in ipairs { 'pwa-node', 'pwa-chrome' } do
       dap.adapters[adapter] = {
@@ -139,10 +118,17 @@ return {
     local js_filetypes = { 'javascript', 'javascriptreact', 'typescript', 'typescriptreact', 'vue' }
     local function typescript_runtime()
       local runtime = project.find_node_bin(0, 'tsx') or project.find_node_bin(0, 'ts-node')
-      if not runtime then
-        error 'Install tsx or ts-node in the project before debugging TypeScript files'
+      if runtime then
+        return runtime
       end
-      return runtime
+      if vim.fn.executable 'bun' == 1 then
+        return 'bun'
+      end
+      if vim.fn.executable 'node' == 1 then
+        -- Node.js >= 22.6 supports native TypeScript stripping.
+        return 'node'
+      end
+      error 'Install tsx, ts-node, bun, or Node.js before debugging TypeScript files'
     end
     for _, language in ipairs(js_filetypes) do
       dap.configurations[language] = {
@@ -152,6 +138,7 @@ return {
           name = 'Launch file',
           program = '${file}',
           cwd = '${workspaceFolder}',
+          console = 'integratedTerminal',
           sourceMaps = true,
           runtimeExecutable = language:find 'typescript' and typescript_runtime or nil,
           skipFiles = { '<node_internals>/**', 'node_modules/**' },
@@ -188,10 +175,6 @@ return {
         },
       }
     end
-
-    dap.listeners.after.event_initialized['dapui_config'] = dapui.open
-    dap.listeners.before.event_terminated['dapui_config'] = dapui.close
-    dap.listeners.before.event_exited['dapui_config'] = dapui.close
 
     local function python_path()
       return project.python_path(0)

@@ -35,6 +35,10 @@ local function run()
     MiniIconsRed = true,
     MiniIconsYellow = true,
     FloatBorder = true,
+    FloatFooter = true,
+    FloatTitle = true,
+    NormalFloat = true,
+    Pmenu = true,
     Identifier = true,
     IncSearch = true,
     LineNr = true,
@@ -171,6 +175,10 @@ local function run()
   assert(not hl('String').italic and hl('Comment').italic, 'String and comment reading styles differ')
   assert(hl('CurSearch').bg == hl('Keyword').fg and hl('CurSearch').bg ~= hl('Search').bg, 'Current search needs distinct emphasis')
   assert(hl('Visual').fg == hl('Normal').fg, 'Selected syntax needs a readable uniform foreground')
+  assert(hl('NormalFloat').bg == hl('Normal').bg, 'Float background should match editor background')
+  assert(hl('FloatBorder').bg == hl('NormalFloat').bg, 'Float border background must match NormalFloat to avoid seams')
+  assert(hl('BlinkCmpMenuBorder').bg == hl('Pmenu').bg and hl('Pmenu').bg == hl('Normal').bg, 'Completion popup should share editor background')
+  assert(contrast(hl('FloatBorder').fg, hl('NormalFloat').bg) >= 3, 'Float border is too faint')
   assert(contrast(hl('BlinkCmpMenuBorder').fg, hl('Pmenu').bg) >= 3, 'Completion border is too faint')
   for _, name in ipairs { 'BlinkCmpLabel', 'BlinkCmpLabelMatch', 'BlinkCmpLabelDescription', 'BlinkCmpLabelDetail', 'BlinkCmpKind' } do
     for _, background in ipairs { hl('Pmenu').bg, hl('PmenuSel').bg } do

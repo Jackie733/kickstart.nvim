@@ -1,83 +1,33 @@
 -- Autocompletion
 return {
   'saghen/blink.cmp',
-  event = 'InsertEnter',
+  event = { 'InsertEnter', 'CmdlineEnter' },
   version = '1.*',
   dependencies = {
-    -- Snippet Engine
-    {
-      'L3MON4D3/LuaSnip',
-      version = '2.*',
-      build = (function()
-        -- Build Step is needed for regex support in snippets.
-        -- This step is not supported in many windows environments.
-        -- Remove the below condition to re-enable on windows.
-        if vim.fn.has 'win32' == 1 or vim.fn.executable 'make' == 0 then
-          return
-        end
-        return 'make install_jsregexp'
-      end)(),
-      dependencies = {
-        -- `friendly-snippets` contains a variety of premade snippets.
-        --    See the README about individual language/framework/plugin snippets:
-        --    https://github.com/rafamadriz/friendly-snippets
-        {
-          'rafamadriz/friendly-snippets',
-          config = function()
-            require('luasnip.loaders.from_vscode').lazy_load()
-            -- 加载自定义 snippets（~/.config/nvim/snippets/）
-            require('luasnip.loaders.from_vscode').lazy_load { paths = { vim.fn.stdpath 'config' .. '/snippets' } }
-          end,
-        },
-      },
-      opts = {},
-    },
+    'rafamadriz/friendly-snippets',
     'folke/lazydev.nvim',
   },
   --- @module 'blink.cmp'
   --- @type blink.cmp.Config
   opts = {
     keymap = {
-      -- 'default' (recommended) for mappings similar to built-in completions
-      --   <c-y> to accept ([y]es) the completion.
-      --    This will auto-import if your LSP supports it.
-      --    This will expand snippets if the LSP sent a snippet.
-      -- 'super-tab' for tab to accept
-      -- 'enter' for enter to accept
-      -- 'none' for no mappings
-      --
-      -- For an understanding of why the 'default' preset is recommended,
-      -- you will need to read `:help ins-completion`
-      --
-      -- No, but seriously. Please read `:help ins-completion`, it is really good!
-      --
-      -- All presets have the following mappings:
-      -- <tab>/<s-tab>: move to right/left of your snippet expansion
-      -- <c-space>: Open menu or open docs if already open
-      -- <c-n>/<c-p> or <up>/<down>: Select next/previous item
-      -- <c-e>: Hide menu
-      -- <c-k>: Toggle signature help
-      --
-      -- See :h blink-cmp-config-keymap for defining your own keymap
       preset = 'default',
-
       ['<CR>'] = { 'accept', 'fallback' },
       ['<Tab>'] = { 'select_next', 'snippet_forward', 'fallback' },
       ['<S-Tab>'] = { 'select_prev', 'snippet_backward', 'fallback' },
-
-      -- For more advanced Luasnip keymaps (e.g. selecting choice nodes, expansion) see:
-      --    https://github.com/L3MON4D3/LuaSnip?tab=readme-ov-file#keymaps
     },
 
     appearance = {
-      -- 'mono' (default) for 'Nerd Font Mono' or 'normal' for 'Nerd Font'
-      -- Adjusts spacing to ensure icons are aligned
       nerd_font_variant = 'mono',
     },
 
     completion = {
-      -- By default, you may press `<c-space>` to show the documentation.
-      -- Optionally, set `auto_show = true` to show the documentation after a delay.
+      list = {
+        selection = {
+          preselect = true,
+          auto_insert = false,
+        },
+      },
       documentation = {
         auto_show = true,
         auto_show_delay_ms = 200,
@@ -86,17 +36,39 @@ return {
         treesitter_highlighting = false,
         window = {
           max_height = 12,
-          border = 'rounded', -- 文档窗口边框
+          border = 'rounded',
           scrollbar = false,
         },
       },
       menu = {
         max_height = 8,
-        border = 'rounded', -- 补全菜单边框
+        border = 'rounded',
         scrollbar = false,
         draw = {
           columns = { { 'kind_icon' }, { 'label', 'label_description', gap = 1 } },
           components = {
+            kind_icon = {
+              text = function(ctx)
+                local icon = ctx.kind_icon
+                if ctx.item.source_name == 'LSP' and package.loaded['nvim-highlight-colors'] then
+                  local color_item = require('nvim-highlight-colors').format(ctx.item.documentation, { kind = ctx.kind })
+                  if color_item and color_item.abbr ~= '' then
+                    icon = color_item.abbr
+                  end
+                end
+                return icon .. ctx.icon_gap
+              end,
+              highlight = function(ctx)
+                local highlight = 'BlinkCmpKind' .. ctx.kind
+                if ctx.item.source_name == 'LSP' and package.loaded['nvim-highlight-colors'] then
+                  local color_item = require('nvim-highlight-colors').format(ctx.item.documentation, { kind = ctx.kind })
+                  if color_item and color_item.abbr_hl_group then
+                    highlight = color_item.abbr_hl_group
+                  end
+                end
+                return highlight
+              end,
+            },
             label = {
               width = { fill = true, max = 36 },
             },
@@ -108,27 +80,32 @@ return {
       },
     },
 
+    cmdline = {
+      enabled = true,
+    },
+
     sources = {
-      default = { 'lsp', 'path', 'snippets', 'lazydev' },
+      default = { 'lsp', 'path', 'snippets', 'lazydev', 'buffer' },
       providers = {
-        lsp = { score_offset = 100 }, -- LSP 补全优先级最高
+        lsp = { score_offset = 100 },
         lazydev = { module = 'lazydev.integrations.blink', score_offset = 90 },
         path = { score_offset = 50 },
-        snippets = { score_offset = 10 }, -- snippets 优先级降低
+        snippets = {
+          score_offset = 10,
+          opts = {
+            friendly_snippets = true,
+            search_paths = { vim.fn.stdpath 'config' .. '/snippets' },
+          },
+        },
+        buffer = { score_offset = -5, min_keyword_length = 3 },
       },
     },
 
-    snippets = { preset = 'luasnip' },
+    -- Uses Neovim's native vim.snippet engine (no LuaSnip/jsregexp overhead).
+    snippets = { preset = 'default' },
 
-    -- Blink.cmp includes an optional, recommended rust fuzzy matcher,
-    -- which automatically downloads a prebuilt binary when enabled.
-    --
-    -- 使用 Rust 实现获得更好的性能（自动下载预编译二进制）
-    --
-    -- See :h blink-cmp-config-fuzzy for more information
     fuzzy = { implementation = 'prefer_rust_with_warning' },
 
-    -- Shows a signature help window while you type arguments for a function
     signature = {
       enabled = true,
       window = {
@@ -137,7 +114,4 @@ return {
       },
     },
   },
-  config = function(_, opts)
-    require('blink.cmp').setup(opts)
-  end,
 }

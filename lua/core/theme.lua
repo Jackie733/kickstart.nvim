@@ -8,7 +8,7 @@ local function term_background()
   if not value then
     return nil
   end
-  local index = tonumber(value:match(';([0-9]+)%s*$'))
+  local index = tonumber(value:match ';([0-9]+)%s*$')
   if not index or index > 15 then
     return nil
   end

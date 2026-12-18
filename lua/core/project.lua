@@ -181,6 +181,13 @@ local function python_from_prefix(prefix)
 end
 
 function M.python_path_for_root(root)
+  if package.loaded['venv-selector'] then
+    local ok, selected = pcall(require('venv-selector').python)
+    if ok and type(selected) == 'string' and selected ~= '' and vim.fn.executable(selected) == 1 then
+      return selected
+    end
+  end
+
   local active_python = python_from_prefix(vim.env.VIRTUAL_ENV) or python_from_prefix(vim.env.CONDA_PREFIX)
   if active_python then
     return active_python

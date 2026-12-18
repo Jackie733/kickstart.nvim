@@ -77,13 +77,9 @@ return {
                 return -- Missing parsers keep Neovim's normal syntax and indentation.
               end
             end
-            if vim.bo[event.buf].filetype == 'ruby' then
-              vim.bo[event.buf].syntax = 'ruby'
-            else
-              local ok, query = pcall(vim.treesitter.query.get, lang, 'indents')
-              if ok and query then
-                vim.bo[event.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
-              end
+            local ok, query = pcall(vim.treesitter.query.get, lang, 'indents')
+            if ok and query then
+              vim.bo[event.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
             end
           end)
         end,
@@ -117,5 +113,35 @@ return {
         return not require('core.buffer').is_bigfile(bufnr)
       end,
     },
+  },
+  {
+    'nvim-treesitter/nvim-treesitter-textobjects',
+    branch = 'main',
+    event = 'VeryLazy',
+    dependencies = { 'nvim-treesitter/nvim-treesitter' },
+    config = function()
+      require('nvim-treesitter-textobjects').setup {
+        move = { set_jumps = true },
+      }
+      local move = require 'nvim-treesitter-textobjects.move'
+      vim.keymap.set({ 'n', 'x', 'o' }, ']f', function()
+        move.goto_next_start('@function.outer', 'textobjects')
+      end, { desc = 'Next Function Start' })
+      vim.keymap.set({ 'n', 'x', 'o' }, '[f', function()
+        move.goto_previous_start('@function.outer', 'textobjects')
+      end, { desc = 'Prev Function Start' })
+      vim.keymap.set({ 'n', 'x', 'o' }, ']F', function()
+        move.goto_next_end('@function.outer', 'textobjects')
+      end, { desc = 'Next Function End' })
+      vim.keymap.set({ 'n', 'x', 'o' }, '[F', function()
+        move.goto_previous_end('@function.outer', 'textobjects')
+      end, { desc = 'Prev Function End' })
+      vim.keymap.set({ 'n', 'x', 'o' }, ']]', function()
+        move.goto_next_start('@class.outer', 'textobjects')
+      end, { desc = 'Next Class Start' })
+      vim.keymap.set({ 'n', 'x', 'o' }, '[[', function()
+        move.goto_previous_start('@class.outer', 'textobjects')
+      end, { desc = 'Prev Class Start' })
+    end,
   },
 }

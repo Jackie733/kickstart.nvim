@@ -107,3 +107,10 @@ vim.opt.virtualedit = 'block' -- Allow cursor to move where there is no text in 
 vim.opt.wildmode = 'longest:full,full' -- Command-line completion mode
 vim.opt.winminwidth = 5 -- Minimum window width
 vim.opt.wrap = false -- Disable line wrap
+
+-- Treesitter-based folding (open by default; bigfiles revert to manual in core.buffer)
+vim.opt.foldmethod = 'expr'
+vim.opt.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
+vim.opt.foldlevel = 99
+vim.opt.foldlevelstart = 99
+vim.opt.foldenable = true

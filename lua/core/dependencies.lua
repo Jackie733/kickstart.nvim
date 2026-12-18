@@ -39,8 +39,9 @@ return {
     basedpyright = 'basedpyright',
     ruff = 'ruff',
     sqruff = 'sqruff',
+    taplo = 'taplo',
   },
-  tools = { 'stylua', 'prettierd', 'prettier', 'oxfmt', 'shfmt', 'markdownlint', 'debugpy', 'js-debug-adapter', 'codelldb' },
+  tools = { 'stylua', 'prettierd', 'oxfmt', 'shfmt', 'debugpy', 'js-debug-adapter', 'codelldb' },
   system = {
     { name = 'git', brew = 'git' },
     { name = 'curl', brew = 'curl' },

@@ -91,6 +91,10 @@ local function run()
   end
   assert(contrast(hl('DiagnosticSignWarn').fg, hl('Normal').bg) >= 3, 'Warning sign is too faint')
 
+  assert(hl('NormalFloat').bg == hl('Normal').bg, 'Float background should match editor background')
+  assert(hl('FloatBorder').bg == hl('NormalFloat').bg, 'Float border background must match NormalFloat to avoid seams')
+  assert(hl('BlinkCmpMenuBorder').bg == hl('Pmenu').bg and hl('Pmenu').bg == hl('Normal').bg, 'Completion popup should share editor background')
+  assert(contrast(hl('FloatBorder').fg, hl('NormalFloat').bg) >= 3, 'Float border is too faint')
   assert(contrast(hl('BlinkCmpMenuBorder').fg, hl('Pmenu').bg) >= 3, 'Completion border is too faint')
   for _, name in ipairs {
     'BlinkCmpLabel',

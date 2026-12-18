@@ -58,9 +58,9 @@ return {
         map('n', '<leader>hD', function()
           gitsigns.diffthis '@'
         end, { desc = 'git [D]iff against last commit' })
-        -- Toggles
-        map('n', '<leader>tb', gitsigns.toggle_current_line_blame, { desc = '[T]oggle git show [b]lame line' })
-        map('n', '<leader>tD', gitsigns.preview_hunk_inline, { desc = '[T]oggle git show [D]eleted' })
+        -- Toggles (unified under <leader>u)
+        map('n', '<leader>ub', gitsigns.toggle_current_line_blame, { desc = 'Toggle Git Blame Line' })
+        map('n', '<leader>uG', gitsigns.preview_hunk_inline, { desc = 'Toggle Git Deleted Inline' })
       end,
     },
   },
