@@ -35,6 +35,8 @@ TsienVim is a personal Neovim configuration for JavaScript/TypeScript, Vue, Rust
 # Interfaces and data flow
 
 - `core.project.eslint_root()` and `core.project.oxlint_root()` are mutually exclusive inputs to LSP root selection.
+- `core.project.tailwindcss_root()` opts `tailwindcss` in only when a project has a `tailwind.config.*` or Tailwind package dependency (`tailwindcss` or `@tailwindcss/*`), avoiding `.git`-fallback attachment in non-Tailwind projects.
+- `core.project.workspace_typescript_version()`, `core.project.supports_vue_typescript_plugin()`, and `core.project.has_vue_workspace()` guard `vtsls`: Vue workspaces pinned to TypeScript `< 5.0` fall back to `vtsls`'s bundled TypeScript so `@vue/typescript-plugin` (`@vue/language-core` 3.x) does not crash `tsserver`, while non-Vue `< 5.0` workspaces keep their workspace TypeScript with `@vue/typescript-plugin` disabled.
 - `core.project.oxfmt_root()` selects the frontend Conform formatter.
 - `:Typecheck` runs the nearest package `typecheck` script, or falls back to project-local `tsc --noEmit`. TypeScript diagnostics are written to quickfix.
 - Python interpreter discovery prefers active environments, then project virtual environments, then the system interpreter.

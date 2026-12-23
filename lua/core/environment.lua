@@ -137,7 +137,7 @@ local function parser_status(lang)
   if not ok or not loaded then
     return false, '解析器缺失或无法加载：' .. tostring(problem or loaded)
   end
-  for _, group in ipairs { 'highlights', 'indents', 'injections' } do
+  for _, group in ipairs { 'highlights', 'indents', 'injections', 'folds', 'textobjects' } do
     local query_ok, err = pcall(vim.treesitter.query.get, lang, group)
     if not query_ok then
       return false, group .. ' 不兼容：' .. tostring(err)

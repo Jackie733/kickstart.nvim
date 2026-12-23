@@ -4,7 +4,10 @@ return {
   {
     'nvim-treesitter/nvim-treesitter',
     lazy = false,
-    build = ':TSUpdate',
+    -- :TSUpdate is async and can exit before parsers finish rebuilding after :Lazy update.
+    build = function()
+      require('nvim-treesitter').update(nil, { summary = true }):wait(300000)
+    end,
     opts = { install_dir = vim.fn.stdpath 'data' .. '/site' },
     config = function(_, opts)
       require('nvim-treesitter').setup(opts)

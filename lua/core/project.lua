@@ -35,6 +35,26 @@ local eslint_markers = {
   'eslint.config.cts',
 }
 
+local tailwind_markers = {
+  'tailwind.config.js',
+  'tailwind.config.cjs',
+  'tailwind.config.mjs',
+  'tailwind.config.ts',
+}
+
+local tailwind_packages = {
+  'tailwindcss',
+  '@tailwindcss/vite',
+  '@tailwindcss/postcss',
+  '@tailwindcss/cli',
+  '@tailwindcss/webpack',
+}
+
+local vue_packages = {
+  'vue',
+  'nuxt',
+}
+
 local frontend_root_markers = {
   'package-lock.json',
   'pnpm-lock.yaml',
@@ -130,20 +150,30 @@ local function package_paths(bufnr)
   })
 end
 
-local function package_dependency_root(bufnr, names)
-  for _, path in ipairs(package_paths(bufnr)) do
-    local data = read_package(path)
-    if data then
-      for _, section in ipairs(package_sections) do
-        local dependencies = data[section]
-        if type(dependencies) == 'table' then
-          for _, name in ipairs(names) do
-            if dependencies[name] ~= nil then
-              return vim.fs.dirname(path)
-            end
-          end
+local function package_has_dependency(path, names)
+  local data = read_package(path)
+  if not data then
+    return false
+  end
+
+  for _, section in ipairs(package_sections) do
+    local dependencies = data[section]
+    if type(dependencies) == 'table' then
+      for _, name in ipairs(names) do
+        if dependencies[name] ~= nil then
+          return true
         end
       end
+    end
+  end
+
+  return false
+end
+
+local function package_dependency_root(bufnr, names)
+  for _, path in ipairs(package_paths(bufnr)) do
+    if package_has_dependency(path, names) then
+      return vim.fs.dirname(path)
     end
   end
 
@@ -249,6 +279,64 @@ function M.eslint_root(bufnr)
   end
 
   return M.frontend_root(bufnr) or configured_root
+end
+
+function M.tailwindcss_root(bufnr)
+  return root_file(bufnr, tailwind_markers) or package_dependency_root(bufnr, tailwind_packages)
+end
+
+function M.workspace_typescript_version(root)
+  if type(root) ~= 'string' or root == '' then
+    return nil
+  end
+
+  local data = read_package(vim.fs.joinpath(root, 'node_modules', 'typescript', 'package.json'))
+  if type(data) == 'table' and type(data.version) == 'string' then
+    return data.version
+  end
+
+  return nil
+end
+
+function M.supports_vue_typescript_plugin(version)
+  if type(version) ~= 'string' or version == '' then
+    return true
+  end
+
+  local parsed = vim.version.parse(version)
+  return parsed ~= nil and parsed.major >= 5
+end
+
+function M.has_vue_workspace(root)
+  if type(root) ~= 'string' or root == '' then
+    return false
+  end
+
+  if package_has_dependency(vim.fs.joinpath(root, 'package.json'), vue_packages) then
+    return true
+  end
+
+  if vim.uv.fs_stat(vim.fs.joinpath(root, 'node_modules', 'vue')) ~= nil then
+    return true
+  end
+
+  local normalized_root = vim.fs.normalize(root)
+  local root_prefix = normalized_root .. '/'
+  for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(bufnr) then
+      local name = vim.api.nvim_buf_get_name(bufnr)
+      if name ~= '' then
+        local normalized_name = vim.fs.normalize(name)
+        if normalized_name == normalized_root or vim.startswith(normalized_name, root_prefix) then
+          if vim.bo[bufnr].filetype == 'vue' or package_dependency_root(bufnr, vue_packages) ~= nil then
+            return true
+          end
+        end
+      end
+    end
+  end
+
+  return false
 end
 
 function M.find_node_bin(bufnr, name)

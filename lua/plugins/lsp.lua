@@ -244,6 +244,30 @@ return {
               inlayHints = ts_inlay_hints,
             },
           },
+          before_init = function(_, config)
+            local root = type(config.root_dir) == 'string' and config.root_dir or vim.fn.getcwd()
+            local ts_version = project.workspace_typescript_version(root)
+            if not ts_version or project.supports_vue_typescript_plugin(ts_version) then
+              return
+            end
+
+            -- Mutate config.settings in place: Neovim binds client.settings to config.settings
+            -- before invoking before_init (vim.lsp.start already deep-copied config per client).
+            config.settings = config.settings or {}
+            config.settings.vtsls = config.settings.vtsls or {}
+            if project.has_vue_workspace(root) then
+              -- @vue/language-core 3.x requires TypeScript >= 5 (e.g. ts.isSatisfiesExpression).
+              -- Fall back to vtsls's bundled TypeScript so Vue and TS LSP stay functional.
+              config.settings.vtsls.autoUseWorkspaceTsdk = false
+            else
+              local plugins = config.settings.vtsls.tsserver and config.settings.vtsls.tsserver.globalPlugins or {}
+              for _, plugin in ipairs(plugins) do
+                if plugin.name == '@vue/typescript-plugin' then
+                  plugin.enableForWorkspaceTypeScriptVersions = false
+                end
+              end
+            end
+          end,
           on_attach = function(client, bufnr)
             disable_formatting(client)
             if vim.bo[bufnr].filetype == 'vue' then
@@ -268,6 +292,7 @@ return {
           root_dir = root_dir(project.oxlint_root),
         },
         tailwindcss = {
+          root_dir = root_dir(project.tailwindcss_root),
           filetypes = {
             'html',
             'css',
@@ -290,9 +315,9 @@ return {
               },
               experimental = {
                 classRegex = {
-                  { [[(?:cn|clsx|classNames|twMerge)\(([^)]*)\)]], [["'`]([^"'`]*).*?["'`]] },
-                  { [[cva\(([^)]*)\)]], [["'`]([^"'`]*).*?["'`]] },
-                  { [[tv\(([^)]*)\)]], [["'`]([^"'`]*).*?["'`]] },
+                  { [[(?:cn|clsx|classNames|twMerge)\(([^)]*)\)]], [=[["'`]([^"'`]*).*?["'`]]=] },
+                  { [[cva\(([^)]*)\)]], [=[["'`]([^"'`]*).*?["'`]]=] },
+                  { [[tv\(([^)]*)\)]], [=[["'`]([^"'`]*).*?["'`]]=] },
                 },
               },
             },

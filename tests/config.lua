@@ -64,6 +64,118 @@ local function run()
     'Global LSP capabilities missing blink.cmp resolveSupport fields'
   )
 
+  -- Frontend LSP regression checks: vtsls workspace TS compatibility and tailwindcss root/regex.
+  local function write_fixture(path, content)
+    vim.fn.mkdir(vim.fs.dirname(path), 'p')
+    vim.fn.writefile(vim.split(content, '\n', { plain = true }), path)
+  end
+
+  local function find_vue_plugin(cfg)
+    local plugins = cfg.settings and cfg.settings.vtsls and cfg.settings.vtsls.tsserver and cfg.settings.vtsls.tsserver.globalPlugins or {}
+    for _, plugin in ipairs(plugins) do
+      if plugin.name == '@vue/typescript-plugin' then
+        return plugin
+      end
+    end
+    return nil
+  end
+
+  local function resolve_root(server_name, bufnr)
+    local resolved
+    local fn = vim.lsp.config[server_name].root_dir
+    check(type(fn) == 'function', server_name .. ' root_dir should be a function')
+    fn(bufnr, function(dir)
+      resolved = dir
+    end)
+    return resolved
+  end
+
+  local tmp_root = vim.fn.tempname()
+  local ok_lsp, lsp_err = xpcall(function()
+    local legacy_vue = tmp_root .. '/legacy-vue'
+    vim.fn.mkdir(legacy_vue .. '/.git', 'p')
+    write_fixture(legacy_vue .. '/package.json', '{"dependencies":{"vue":"~3.3"}}')
+    write_fixture(legacy_vue .. '/node_modules/typescript/package.json', '{"version":"4.4.4"}')
+    write_fixture(legacy_vue .. '/src/App.vue', '<template><div /></template>')
+
+    local modern_vue = tmp_root .. '/modern-vue'
+    vim.fn.mkdir(modern_vue .. '/.git', 'p')
+    write_fixture(modern_vue .. '/package.json', '{"dependencies":{"vue":"^3.5.13","tailwindcss":"^3.4.17"}}')
+    write_fixture(modern_vue .. '/node_modules/typescript/package.json', '{"version":"5.8.3"}')
+    write_fixture(modern_vue .. '/tailwind.config.js', 'module.exports = {}')
+    write_fixture(modern_vue .. '/src/App.vue', '<template><div /></template>')
+
+    local tailwind_v4 = tmp_root .. '/tailwind-v4'
+    vim.fn.mkdir(tailwind_v4 .. '/.git', 'p')
+    write_fixture(tailwind_v4 .. '/package.json', '{"devDependencies":{"@tailwindcss/vite":"^4.0.0"}}')
+    write_fixture(tailwind_v4 .. '/src/App.tsx', 'export const App = () => null')
+
+    local legacy_react = tmp_root .. '/legacy-react'
+    vim.fn.mkdir(legacy_react .. '/.git', 'p')
+    write_fixture(legacy_react .. '/package.json', '{"dependencies":{"react":"^17.0.0"}}')
+    write_fixture(legacy_react .. '/node_modules/typescript/package.json', '{"version":"4.9.5"}')
+    write_fixture(legacy_react .. '/src/index.ts', 'export const x = 1')
+
+    local vtsls_cfg = vim.lsp.config.vtsls
+    check(type(vtsls_cfg.before_init) == 'function', 'vtsls should define before_init for workspace TypeScript compatibility')
+
+    local cfg_legacy_vue = vim.deepcopy(vtsls_cfg)
+    cfg_legacy_vue.root_dir = legacy_vue
+    local legacy_vue_settings = cfg_legacy_vue.settings
+    vtsls_cfg.before_init({}, cfg_legacy_vue)
+    check(cfg_legacy_vue.settings == legacy_vue_settings, 'vtsls before_init must mutate config.settings in place so client.settings receives updates')
+    check(legacy_vue_settings.vtsls.autoUseWorkspaceTsdk == false, 'Legacy Vue (< TS 5) must fall back to bundled TypeScript')
+    check(find_vue_plugin(cfg_legacy_vue) ~= nil, 'Legacy Vue must keep @vue/typescript-plugin enabled')
+
+    local cfg_modern_vue = vim.deepcopy(vtsls_cfg)
+    cfg_modern_vue.root_dir = modern_vue
+    vtsls_cfg.before_init({}, cfg_modern_vue)
+    check(cfg_modern_vue.settings.vtsls.autoUseWorkspaceTsdk == true, 'Modern Vue (>= TS 5) should keep workspace TypeScript')
+    local modern_vue_plugin = find_vue_plugin(cfg_modern_vue)
+    check(
+      modern_vue_plugin and modern_vue_plugin.enableForWorkspaceTypeScriptVersions == true,
+      'Modern Vue must enable @vue/typescript-plugin for workspace TS'
+    )
+
+    local cfg_legacy_react = vim.deepcopy(vtsls_cfg)
+    cfg_legacy_react.root_dir = legacy_react
+    local legacy_react_settings = cfg_legacy_react.settings
+    vtsls_cfg.before_init({}, cfg_legacy_react)
+    check(cfg_legacy_react.settings == legacy_react_settings, 'vtsls before_init must mutate config.settings in place for non-Vue workspaces')
+    check(legacy_react_settings.vtsls.autoUseWorkspaceTsdk == true, 'Non-Vue legacy TS project should keep workspace TypeScript')
+    local react_vue_plugin = find_vue_plugin(cfg_legacy_react)
+    check(
+      not react_vue_plugin or react_vue_plugin.enableForWorkspaceTypeScriptVersions == false,
+      'Non-Vue legacy TS project must not load @vue/typescript-plugin into TS < 5'
+    )
+
+    -- Tailwind CSS must not attach to non-Tailwind projects and must support v3 and v4.
+    local legacy_vue_buf = vim.fn.bufadd(legacy_vue .. '/src/App.vue')
+    check(resolve_root('tailwindcss', legacy_vue_buf) == nil, 'tailwindcss must not attach to non-Tailwind git repos')
+    local modern_vue_buf = vim.fn.bufadd(modern_vue .. '/src/App.vue')
+    check(resolve_root('tailwindcss', modern_vue_buf) == modern_vue, 'tailwindcss must attach to Tailwind v3 projects')
+    local tw_v4_buf = vim.fn.bufadd(tailwind_v4 .. '/src/App.tsx')
+    check(resolve_root('tailwindcss', tw_v4_buf) == tailwind_v4, 'tailwindcss must attach to Tailwind v4 projects')
+
+    -- Tailwind custom classRegex entries must all be valid JavaScript regular expressions.
+    local class_regex = vim.lsp.config.tailwindcss.settings.tailwindCSS.experimental.classRegex
+    check(type(class_regex) == 'table' and #class_regex > 0, 'tailwindcss classRegex should be configured')
+    for _, entry in ipairs(class_regex) do
+      local patterns = type(entry) == 'table' and entry or { entry }
+      for _, pattern in ipairs(patterns) do
+        check(type(pattern) == 'string', 'classRegex pattern must be a string')
+        if vim.fn.executable 'node' == 1 then
+          local res = vim.system({ 'node', '-e', 'new RegExp(process.argv[1], "dg")', pattern }):wait()
+          check(res.code == 0, 'Invalid JS RegExp in tailwindcss classRegex: ' .. pattern .. '\n' .. (res.stderr or ''))
+        end
+      end
+    end
+  end, debug.traceback)
+  vim.fn.delete(tmp_root, 'rf')
+  if not ok_lsp then
+    error(lsp_err, 0)
+  end
+
   local fixtures = {
     { 'typescript', { 'const total: number = 1 + 2;' } },
     { 'rust', { 'fn main() { let total = 1 + 2; }' } },
