@@ -49,7 +49,7 @@ local function run()
     return actual.resolved[name]
   end
 
-  assert(hex(hl('Normal').bg) == '#eff1f5', 'Unexpected light background')
+  assert(hex(hl('Normal').bg) == '#f7f7f7', 'Unexpected light background')
   assert(hex(hl('Normal').fg) == '#4c4f69', 'Unexpected light foreground')
 
   for _, name in ipairs { 'GitSignsAdd', 'GitSignsChange', 'GitSignsDelete', 'NeoTreeGitAdded', 'NeoTreeGitModified', 'NeoTreeGitDeleted' } do
@@ -131,7 +131,7 @@ local function run()
     assert(actual.terminal[index] == value, 'Terminal color differs at index ' .. (index - 1))
   end
   assert(
-    actual.terminal.background == '#eff1f5' and actual.terminal.foreground == '#4c4f69',
+    actual.terminal.background == '#f7f7f7' and actual.terminal.foreground == '#4c4f69',
     'Terminal background or foreground differs'
   )
 

@@ -1,13 +1,14 @@
--- Catppuccin Latte surfaces and text, with One Light inspired syntax accents.
+-- Alabaster-matched neutral light surfaces (#f7f7f7) with Catppuccin Latte text
+-- and One Light inspired syntax accents.
 -- Syntax keys keep the Tsien Dark role names so both themes share the highlight structure.
 -- Separate muted UI and diff colors preserve readability on the light surfaces.
 return {
-  ['bg'] = '#eff1f5',
-  ['bg+1'] = '#e6e9ef',
-  ['bg+2'] = '#dce0e8',
-  ['bg+3'] = '#ccd0da',
-  ['bg+4'] = '#bcc0cc',
-  ['bg-1'] = '#dce0e8',
+  ['bg'] = '#f7f7f7',
+  ['bg+1'] = '#eeeeee',
+  ['bg+2'] = '#e4e4e4',
+  ['bg+3'] = '#d6d6d6',
+  ['bg+4'] = '#c4c4c4',
+  ['bg-1'] = '#e4e4e4',
   ['black'] = '#383a42',
   ['brown'] = '#5c5f77',
   ['fg'] = '#4c4f69',
